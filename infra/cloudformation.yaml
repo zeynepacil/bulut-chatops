@@ -1,0 +1,175 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  ChatOps botu - Discord'dan EC2 yonetimi. Bot sunucusu (EC2 + Docker), en az yetkili IAM rolu,
+  CloudWatch log grubu, 2 adet ChatOps=true etiketli demo makine ve butce uyarisi.
+  Tek komutla silinir: aws cloudformation delete-stack --stack-name chatops
+
+Parameters:
+  RepoUrl:
+    Type: String
+    Description: Botun kaynak kodunun bulundugu (herkese acik) GitHub deposu
+  DiscordGuildId:
+    Type: String
+    Description: Discord sunucu (guild) ID'si
+  AuditChannelId:
+    Type: String
+    Default: ""
+    Description: Denetim kayitlarinin yazilacagi Discord kanal ID'si (bos birakilabilir)
+  DiscordTokenParam:
+    Type: String
+    Default: /chatops/discord-token
+    Description: Discord bot tokeninin tutuldugu SSM SecureString parametresi
+  BudgetEmail:
+    Type: String
+    Description: Butce uyarilarinin gidecegi e-posta
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 5
+  InstanceType:
+    Type: String
+    Default: t3.micro
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  BotLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /chatops/bot
+      RetentionInDays: 14
+
+  BotRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Sunucuya SSH yerine Session Manager ile baglanmak icin (acik port yok)
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: chatops-least-privilege
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadInstances
+                Effect: Allow
+                Action: [ec2:DescribeInstances, ec2:DescribeInstanceStatus, cloudwatch:GetMetricStatistics]
+                Resource: "*"
+              - Sid: ControlOnlyTaggedInstances
+                Effect: Allow
+                Action: [ec2:StartInstances, ec2:StopInstances, ec2:RebootInstances]
+                Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/ChatOps: "true"
+              - Sid: ReadDiscordToken
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DiscordTokenParam}
+              - Sid: WriteLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !Sub ${BotLogGroup.Arn}
+
+  BotInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref BotRole]
+
+  BotSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ChatOps bot - gelen trafik yok, yalnizca disari (Discord/AWS API) baglanti
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: udp
+          FromPort: 53
+          ToPort: 53
+          CidrIp: 0.0.0.0/0
+
+  BotInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref BotInstanceProfile
+      SecurityGroupIds: [!GetAtt BotSecurityGroup.GroupId]
+      Tags:
+        # DIKKAT: Bot sunucusuna ChatOps=true etiketi VERILMEZ; bot kendini kapatamaz.
+        - { Key: Name, Value: chatops-bot-host }
+        - { Key: Project, Value: chatops }
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          dnf install -y docker git
+          systemctl enable --now docker
+          git clone ${RepoUrl} /opt/chatops
+          cd /opt/chatops
+          docker build -t chatops-bot .
+          docker run -d --name chatops-bot --restart unless-stopped --network host \
+            -e AWS_REGION=${AWS::Region} \
+            -e DISCORD_TOKEN_SSM_PARAM=${DiscordTokenParam} \
+            -e DISCORD_GUILD_ID=${DiscordGuildId} \
+            -e AUDIT_CHANNEL_ID=${AuditChannelId} \
+            --log-driver=awslogs \
+            --log-opt awslogs-region=${AWS::Region} \
+            --log-opt awslogs-group=${BotLogGroup} \
+            --log-opt awslogs-stream=chatops-bot \
+            chatops-bot
+
+  DemoVm1:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      Tags:
+        - { Key: Name, Value: demo-web-1 }
+        - { Key: ChatOps, Value: "true" }
+        - { Key: Project, Value: chatops }
+
+  DemoVm2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      Tags:
+        - { Key: Name, Value: demo-web-2 }
+        - { Key: ChatOps, Value: "true" }
+        - { Key: Project, Value: chatops }
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: chatops-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+
+Outputs:
+  BotInstanceId:
+    Value: !Ref BotInstance
+  DemoVm1Id:
+    Value: !Ref DemoVm1
+  DemoVm2Id:
+    Value: !Ref DemoVm2
+  LogGroup:
+    Value: !Ref BotLogGroup

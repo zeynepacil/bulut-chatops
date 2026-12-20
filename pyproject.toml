@@ -1,0 +1,17 @@
+[project]
+name = "chatops-bot"
+version = "1.0.0"
+description = "Discord uzerinden AWS EC2 yoneten ChatOps botu"
+requires-python = ">=3.9"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["UP006", "UP007", "UP035", "UP045"]

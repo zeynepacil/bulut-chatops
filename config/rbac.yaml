@@ -1,0 +1,17 @@
+# Rol tabanlı yetkilendirme ayarları
+# Varsayılan: reddet. Aşağıda eşleşmesi olmayan kullanıcı hiçbir komutu çalıştıramaz.
+
+roles:
+  viewer:   [vm.list, vm.status]
+  operator: [vm.list, vm.status, vm.start, vm.stop, vm.reboot]
+  admin:    ["*"]          # tüm izinler (audit.read dahil)
+
+# Discord kullanıcı ID'si -> rol
+# (Discord'da Ayarlar > Gelişmiş > Geliştirici Modu açık; kullanıcıya sağ tık > "Kullanıcı ID'sini Kopyala")
+users:
+  "000000000000000000": admin    # TODO: kendi Discord ID'nizle değiştirin
+
+# Discord sunucusundaki rol adı -> rol
+discord_roles:
+  Cloud-Operator: operator
+  Cloud-Viewer: viewer
