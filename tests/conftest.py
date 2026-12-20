@@ -18,7 +18,6 @@ RBAC_CONFIG = {
         "admin": ["*"],
     },
     "users": {"1": "admin", "2": "operator", "3": "viewer"},
-    "discord_roles": {"Cloud-Operator": "operator", "Cloud-Viewer": "viewer"},
 }
 
 
@@ -92,4 +91,3 @@ ADMIN = Actor("1", "admin-user")
 OPERATOR = Actor("2", "operator-user")
 VIEWER = Actor("3", "viewer-user")
 STRANGER = Actor("999", "yabanci")
-ROLE_OPERATOR = Actor("50", "rol-ile-operator", discord_roles=("Cloud-Operator",))

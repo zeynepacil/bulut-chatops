@@ -1,10 +1,10 @@
-# ChatOps Aracı — Discord üzerinden AWS EC2 Yönetimi
+# ChatOps Aracı — Slack üzerinden AWS EC2 Yönetimi
 
 > Bulut Bilişim dersi — **Proje 20: ChatOps aracı** (Kategori: DevOps ve otomasyon)
 > Öğrenci: `<Ad Soyad>` — `<Öğrenci No>`
 > Demo videosu: `<YouTube liste dışı / Drive linki>`
 
-Discord'daki slash komutlarıyla AWS EC2 sanal makineleri **listelenir, başlatılır, durdurulur, yeniden başlatılır ve durumları sorgulanır**. Her komut **rol tabanlı yetkilendirmeden** (RBAC) geçer. Yetkisiz kullanıcılar engellenir ve her deneme denetim kaydına (audit log) yazılır. Botun kendisi de bulutta çalışır: bir EC2 sunucusunda Docker konteyneri olarak. Bütün altyapı tek bir CloudFormation şablonuyla kurulur ve tek komutla silinir.
+Slack'teki slash komutlarıyla AWS EC2 sanal makineleri **listelenir, başlatılır, durdurulur, yeniden başlatılır ve durumları sorgulanır**. Her komut **rol tabanlı yetkilendirmeden** (RBAC) geçer. Yetkisiz kullanıcılar engellenir ve her deneme denetim kaydına (audit log) yazılır. Botun kendisi de bulutta çalışır: bir EC2 sunucusunda Docker konteyneri olarak. Bütün altyapı tek bir CloudFormation şablonuyla kurulur ve tek komutla silinir.
 
 ---
 
@@ -36,28 +36,31 @@ Projenin hedefleri (ödev tanımındaki beklenen çıktılarla eşleştirilmiş)
 
 | Hedef | Nerede karşılanıyor |
 |---|---|
-| Komutla sanal makine açıp kapatan bot | `/vm-start`, `/vm-stop`, `/vm-reboot` — [chatops/discord_bot.py](chatops/discord_bot.py) |
+| Komutla sanal makine açıp kapatan bot | `/vm-start`, `/vm-stop`, `/vm-reboot` — [chatops/slack_bot.py](chatops/slack_bot.py) |
 | Durum sorgulama | `/vm-list`, `/vm-status` (durum, IP, çalışma süresi, CloudWatch CPU) |
 | Bulut SDK kullanımı | boto3 — [chatops/cloud/aws_ec2.py](chatops/cloud/aws_ec2.py) |
 | Rol tabanlı yetkilendirme | [chatops/rbac.py](chatops/rbac.py), [config/rbac.yaml](config/rbac.yaml) + IAM politikası |
 | Yetkisiz kullanıcının engellendiği test | [tests/test_service.py](tests/test_service.py) → `test_unauthorized_*` ve canlı demo |
 
+### Neden Slack?
+Ödev Slack ya da Discord'a izin veriyor. Discord'a Türkiye'den erişim Ekim 2024'ten beri engelli olduğu için Slack seçildi. Slack'in **Socket Mode** özelliğinde bağlantıyı bot dışarıya doğru açar. Bu sayede botun public URL'ye ya da açık gelen porta ihtiyacı olmaz. Sohbet katmanı iş mantığından ayrı tutulduğu için platform değişikliği yalnızca `slack_bot.py` dosyasını etkiledi.
+
 ## 2. Mimari
 
 ```mermaid
 flowchart LR
-    subgraph Discord
-        U1[Admin] -->|/vm-stop demo-web-1| D[Discord sunucusu]
+    subgraph Slack
+        U1[Admin] -->|/vm-stop demo-web-1| D[Slack çalışma alanı]
         U2[Yetkisiz kullanıcı] -->|/vm-start ...| D
         D --> AC[#audit kanalı]
     end
 
     subgraph AWS["AWS hesabı (eu-central-1)"]
         subgraph EC2Host["EC2: chatops-bot-host (etiketsiz)"]
-            B[Docker konteyneri<br/>ChatOps bot<br/>discord.py + boto3]
+            B[Docker konteyneri<br/>ChatOps bot<br/>slack-bolt + boto3]
         end
         IAM[IAM rolü<br/>en az yetki + etiket koşulu]
-        SSM[(SSM Parameter Store<br/>Discord token - SecureString)]
+        SSM[(SSM Parameter Store<br/>Slack tokenleri - SecureString)]
         CW[CloudWatch Logs<br/>/chatops/bot]
         CWM[CloudWatch Metrics<br/>CPUUtilization]
         EC2API[EC2 API]
@@ -66,7 +69,7 @@ flowchart LR
         BUD[AWS Budgets<br/>e-posta uyarısı]
     end
 
-    D <-->|WebSocket Gateway<br/>giden 443| B
+    D <-->|Socket Mode WebSocket<br/>giden 443| B
     B -->|token okur| SSM
     B -->|audit + uygulama logları| CW
     B -->|Describe/Start/Stop/Reboot| EC2API
@@ -80,32 +83,33 @@ flowchart LR
 
 ```
 chatops/
-├── discord_bot.py   # Sunum katmanı: slash komutları, onay butonları, otomatik tamamlama
+├── slack_bot.py     # Sunum katmanı: Slack slash komutları, onay butonları (Socket Mode)
 ├── service.py       # İş mantığı: yetki kontrolü → bulut çağrısı → denetim kaydı
-├── rbac.py          # Rol/izin modeli (Discord'dan bağımsız)
-├── audit.py         # JSON denetim kaydı (stdout → CloudWatch, dosya, Discord kanalı)
-├── config.py        # Ortam değişkenleri, token'ı SSM'den okuma
+├── rbac.py          # Rol/izin modeli (sohbet platformundan bağımsız)
+├── audit.py         # JSON denetim kaydı (stdout → CloudWatch, dosya, Slack kanalı)
+├── config.py        # Ortam değişkenleri, tokenleri SSM'den okuma
 └── cloud/
     ├── base.py      # Sağlayıcıdan bağımsız arayüz (CloudProvider)
     └── aws_ec2.py   # AWS uygulaması (boto3)
 ```
 
-Discord katmanı yalnızca kullanıcı girdisini `Actor` nesnesine çevirip `ChatOpsService`'i çağırır. Bütün kurallar (yetki, etiket kontrolü, hata yönetimi) servis katmanındadır, bu yüzden Discord olmadan test edilebilir. `CloudProvider` arayüzü sayesinde Azure gibi ikinci bir sağlayıcı, bot koduna dokunmadan eklenebilir.
+Slack katmanı yalnızca kullanıcı girdisini `Actor` nesnesine çevirip `ChatOpsService`'i çağırır. Bütün kurallar (yetki, etiket kontrolü, hata yönetimi) servis katmanındadır, bu yüzden Slack olmadan test edilebilir. `CloudProvider` arayüzü sayesinde Azure gibi ikinci bir sağlayıcı, bot koduna dokunmadan eklenebilir.
 
 ### Bir komutun yolculuğu (`/vm-stop`)
 
 ```mermaid
 sequenceDiagram
     actor K as Kullanıcı
-    participant D as Discord
-    participant B as Bot (discord_bot)
+    participant D as Slack
+    participant B as Bot (slack_bot)
     participant S as ChatOpsService
     participant R as RBAC
     participant A as Audit
     participant E as AWS EC2 API
 
     K->>D: /vm-stop demo-web-1
-    D->>B: Interaction (kullanıcı ID + roller)
+    D->>B: Slash komutu (kullanıcı ID)
+    B-->>D: ack (3 sn içinde)
     B->>S: authorize(actor, vm.stop)
     S->>R: is_allowed?
     alt izin yok
@@ -114,7 +118,7 @@ sequenceDiagram
     else izin var
         B-->>D: ⚠️ Emin misiniz? [Evet] [Vazgeç]
         K->>D: Evet
-        B->>S: stop_vm (ayrı thread)
+        B->>S: stop_vm (onaylayan = komutu yazan mı? 60 sn geçti mi?)
         S->>E: DescribeInstances (etiket kontrolü)
         S->>E: StopInstances
         Note over E: IAM: yalnızca ChatOps=true etiketliye izin
@@ -132,62 +136,62 @@ sequenceDiagram
 |---|---|---|
 | **Amazon EC2** | Yönetilen demo makineler + botun çalıştığı sunucu | Projenin konusu sanal makine yönetimi. t3.micro ücretsiz katmana uygun. |
 | **AWS IAM** | Botun AWS yetkileri (instance rolü) | Erişim anahtarı yok, kimlik bilgileri otomatik dönüyor. Etiket koşuluyla en az yetki. |
-| **SSM Parameter Store** | Discord tokenini şifreli saklama | SecureString (KMS ile şifreli), standart parametre ücretsiz. |
+| **SSM Parameter Store** | Slack tokenlerini şifreli saklama | SecureString (KMS ile şifreli), standart parametre ücretsiz. |
 | **SSM Session Manager** | Sunucuya bağlanma | SSH portu açmaya gerek yok. |
 | **CloudWatch Logs** | Uygulama ve denetim logları | Docker `awslogs` sürücüsüyle ek ajan gerekmeden. 14 gün saklama. |
 | **CloudWatch Metrics** | `/vm-status` içinde CPU kullanımı | EC2 temel izleme ücretsiz. |
 | **CloudFormation** | Tüm altyapıyı koddan kurma/silme | Tek komutla kurulum ve silme, ek araç gerekmiyor. |
 | **AWS Budgets** | Bütçe uyarısı | Ödev şartı; ilk 2 bütçe ücretsiz. |
-| **Discord Bot API** | Sohbet arayüzü | Gateway (WebSocket) bağlantısı **dışarı doğru** açılıyor; public URL ya da açık port gerekmiyor. Slack'te bunun için Socket Mode gerekirdi. |
+| **Slack API (Bolt, Socket Mode)** | Sohbet arayüzü | WebSocket bağlantısı **dışarı doğru** açılıyor; public URL ya da açık port gerekmiyor. Ücretsiz Slack planında çalışıyor. |
 
 ## 4. Güvenlik tasarımı
 
 Katmanlı savunma: bir katman hata yapsa bile bir sonraki katman korur.
 
-1. **Varsayılan reddet (RBAC):** `rbac.yaml`'da eşleşmesi olmayan kullanıcının hiçbir izni yoktur. Roller hem kullanıcı ID'sine hem Discord rol adına bağlanabilir. İzinler roller üzerinden birleşir. Hatalı yapılandırma (tanımsız izin/rol) bot açılırken hata verir.
+1. **Varsayılan reddet (RBAC):** `rbac.yaml`'da eşleşmesi olmayan kullanıcının hiçbir izni yoktur. Roller, değiştirilemeyen Slack kullanıcı ID'sine bağlanır; görünen ada bağlanmaz. Hatalı yapılandırma (tanımsız izin/rol) bot açılırken hata verir.
 2. **Etiket koruması (uygulama):** Bot yalnızca `ChatOps=true` etiketli makineleri listeler ve yönetir. Bot sunucusu etiketsizdir, yani bot kendini kapatamaz. Admin bile etiketsiz makineye dokunamaz.
 3. **Etiket koruması (IAM):** Aynı kural IAM politikasında da var (`aws:ResourceTag/ChatOps = true`). Kodda bir hata olsa bile AWS isteği reddeder.
 4. **En az yetki:** Botun rolünde `TerminateInstances`, `RunInstances`, IAM ya da S3 yetkisi yok.
-5. **Gizli bilgi yok:** Discord tokeni kodda ve imajda değil, SSM SecureString'de. AWS erişimi instance rolüyle, anahtarsız. `.env` git'e girmiyor.
+5. **Gizli bilgi yok:** Slack tokenleri kodda ve imajda değil, SSM SecureString'de. AWS erişimi instance rolüyle, anahtarsız. `.env` git'e girmiyor.
 6. **Gelen port yok:** Bot sunucusunun güvenlik grubunda hiç inbound kural yok. Yönetim Session Manager ile yapılıyor.
-7. **Onay adımı:** `/vm-stop` iki aşamalı: butonla onay gerekiyor ve onayı yalnızca komutu yazan kişi verebiliyor, 30 sn sonra iptal oluyor.
-8. **Denetim kaydı:** Her deneme (başarılı, reddedilen, hatalı) kullanıcı ID'siyle CloudWatch Logs'a ve isteğe bağlı bir `#audit` kanalına yazılıyor.
+7. **Onay adımı:** `/vm-stop` iki aşamalı: butonla onay gerekiyor ve onayı yalnızca komutu yazan kişi verebiliyor, 60 sn sonra geçersiz oluyor.
+8. **Denetim kaydı:** Her deneme (başarılı, reddedilen, hatalı) kullanıcı ID'siyle CloudWatch Logs'a ve isteğe bağlı bir Slack `#audit` kanalına yazılıyor.
 9. **Konteyner:** Root olmayan kullanıcıyla (`uid 10001`) çalışıyor.
 
 ## 5. Komutlar ve roller
 
 | Komut | Açıklama | Gerekli izin | viewer | operator | admin |
 |---|---|---|:-:|:-:|:-:|
-| `/help` | Komut listesi | — | ✅ | ✅ | ✅ |
-| `/whoami` | Rol ve izinleriniz | — | ✅ | ✅ | ✅ |
+| `/chatops-help` | Komut listesi | — | ✅ | ✅ | ✅ |
+| `/chatops-whoami` | Rol ve izinleriniz | — | ✅ | ✅ | ✅ |
 | `/vm-list` | Yönetilen makineler | `vm.list` | ✅ | ✅ | ✅ |
 | `/vm-status <vm>` | Durum, IP, uptime, CPU | `vm.status` | ✅ | ✅ | ✅ |
 | `/vm-start <vm>` | Başlat + hazır olana kadar izle | `vm.start` | ⛔ | ✅ | ✅ |
 | `/vm-stop <vm>` | Onaylı durdurma | `vm.stop` | ⛔ | ✅ | ✅ |
 | `/vm-reboot <vm>` | Yeniden başlat | `vm.reboot` | ⛔ | ✅ | ✅ |
-| `/audit [adet]` | Son denetim kayıtları | `audit.read` | ⛔ | ⛔ | ✅ |
+| `/chatops-audit [adet]` | Son denetim kayıtları | `audit.read` | ⛔ | ⛔ | ✅ |
 
-`<vm>` parametresi makine adını (Name etiketi) ya da instance ID'sini kabul eder ve otomatik tamamlama yapar.
+`<vm>` parametresi makine adını (Name etiketi) ya da instance ID'sini kabul eder. Adlar `/vm-list` ile görülebilir. Slack'in yerleşik komutlarıyla çakışmasın diye genel komutlar `chatops-` önekiyle adlandırıldı.
 
 ## 6. Kurulum
 
 ### 6.1 Ön koşullar
 - AWS hesabı, [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) (`brew install awscli`) ve `aws configure`
 - Python 3.9+ (yerel geliştirme), Docker (isteğe bağlı)
-- Bir Discord sunucusu (yönetici olduğunuz)
+- Bir Slack çalışma alanı (ücretsiz plan yeterli, <https://slack.com/get-started>)
 
-### 6.2 Discord botunu oluşturma
-1. <https://discord.com/developers/applications> → **New Application** → **Bot** sekmesi → **Reset Token** ve tokeni kopyalayın (kimseyle paylaşmayın).
-2. **OAuth2 → URL Generator:** Scopes: `bot`, `applications.commands`. Bot Permissions: `Send Messages`, `View Channels`. Oluşan linkle botu sunucunuza ekleyin.
-3. Discord'da **Ayarlar → Gelişmiş → Geliştirici Modu**'nu açın. Sunucu ID'sini ve kendi kullanıcı ID'nizi kopyalayın.
-4. Sunucuda `Cloud-Operator` ve `Cloud-Viewer` rollerini oluşturun.
-5. [config/rbac.yaml](config/rbac.yaml) içindeki `000000000000000000` yerine kendi ID'nizi yazın.
+### 6.2 Slack uygulamasını oluşturma
+1. <https://api.slack.com/apps> → **Create New App** → **From an app manifest** → çalışma alanınızı seçin → [slack/manifest.yaml](slack/manifest.yaml) içeriğini yapıştırın → **Create**.
+2. **Basic Information → App-Level Tokens → Generate Token**: `connections:write` kapsamını ekleyin. Oluşan `xapp-...` tokenini kopyalayın (**App Token**).
+3. **Install App → Install to Workspace**. Oluşan `xoxb-...` tokenini kopyalayın (**Bot Token**). Tokenleri kimseyle paylaşmayın.
+4. Slack'te profilinize tıklayın → **Profil → ⋮ → Üye kimliğini kopyala** (`U...`). [config/rbac.yaml](config/rbac.yaml) içindeki `U00000000` yerine bu kimliği yazın. Test için ikinci bir hesap davet edin ve onu listeye **eklemeyin** (yetkisiz kullanıcı).
+5. İsteğe bağlı: bir `#audit` kanalı açın, `/invite @chatops` ile botu kanala ekleyin. Kanal ID'sini kanal adı → **Kanal ayrıntıları** sayfasının en altından kopyalayın (`C...`).
 
 ### 6.3 Yerel çalıştırma (geliştirme)
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env          # tokeni ve sunucu ID'sini girin
+cp .env.example .env          # iki Slack tokenini girin
 pytest                        # testler AWS'ye dokunmaz (moto)
 python -m chatops             # bot çevrim içi olur
 ```
@@ -197,12 +201,11 @@ Yerelde çalıştırırken AWS kullanıcınıza [infra/local-dev-policy.json](in
 ```bash
 export AWS_REGION=eu-central-1
 REPO_URL=https://github.com/<kullanici>/<repo>.git \
-GUILD_ID=<sunucu-id> \
 AUDIT_CHANNEL_ID=<audit-kanal-id> \
 BUDGET_EMAIL=<e-posta> \
 ./scripts/deploy.sh
 ```
-Betik tokeni gizli olarak sorar, SSM'ye yazar ve CloudFormation stack'ini kurar. Bot sunucusu açılışta depoyu klonlar, imajı oluşturur ve konteyneri başlatır. Bot 2-3 dakika içinde çevrim içi olur.
+Betik iki tokeni gizli olarak sorar, SSM'ye yazar ve CloudFormation stack'ini kurar. Bot sunucusu açılışta depoyu klonlar, imajı oluşturur ve konteyneri başlatır. Bot 2-3 dakika içinde çevrim içi olur.
 
 > Not: Sunucu depoyu `git clone` ile çektiği için depo **herkese açık** olmalıdır.
 
@@ -218,9 +221,10 @@ Testler [moto](https://github.com/getmoto/moto) ile EC2'yi bellekte taklit eder.
 
 | Test dosyası | Kapsam |
 |---|---|
-| `tests/test_rbac.py` | Varsayılan reddet, rol birleşimi, Discord rol eşleme, hatalı yapılandırma |
+| `tests/test_rbac.py` | Varsayılan reddet, roller, ID'ye bağlı yetki, hatalı yapılandırma |
 | `tests/test_aws_provider.py` | Etiket filtresi, ad/ID çözümleme, etiketsiz makine koruması, başlat/durdur |
 | `tests/test_service.py` | **Yetkisiz kullanıcı engelleme**, operatör işlemleri, denetim kaydı |
+| `tests/test_slack_bot.py` | Onayı yalnızca komutu yazan verebilir, onay süresi, komut kayıtları |
 
 Ödevin istediği **"yetkisiz kullanıcının engellendiği test"** şudur: `test_unauthorized_user_cannot_stop_vm`. Bu test, yetkisi olmayan kullanıcının `stop` komutunun reddedildiğini, makinenin **hâlâ running** kaldığını ve denemenin `denied` olarak kaydedildiğini doğrular.
 
@@ -246,7 +250,7 @@ Testler [moto](https://github.com/getmoto/moto) ile EC2'yi bellekte taklit eder.
 | AWS Konsolu | demo-web-1 *Stopped* | `docs/screenshots/console-stopped.png` |
 | Rolü olmayan kullanıcı `/vm-start` | ⛔ Yetkiniz yok | `docs/screenshots/denied.png` |
 | Admin `/vm-stop chatops-bot-host` | 🚫 yönetilmiyor | `docs/screenshots/not-managed.png` |
-| `/audit` ve `#audit` kanalı | tüm denemeler listelenir | `docs/screenshots/audit.png` |
+| `/chatops-audit` ve `#audit` kanalı | tüm denemeler listelenir | `docs/screenshots/audit.png` |
 | CloudWatch Logs | JSON denetim satırları | `docs/screenshots/cloudwatch-logs.png` |
 
 ## 9. Maliyet analizi
@@ -265,7 +269,7 @@ eu-central-1 (Frankfurt) on-demand fiyatlarıyla **yaklaşık** aylık maliyet (
 
 **Fiili harcama:** <!-- TODO: Billing → Bills ya da Cost Explorer ekran görüntüsü ve gerçek tutar --> `docs/screenshots/billing.png`
 
-**Tasarruf yorumu:** Bir t3.micro'yu mesai dışında (günde 14 saat + hafta sonu) kapalı tutmak çalışma süresini ayda ~730 saatten ~220 saate düşürür. Bu da hesaplama maliyetinde yaklaşık %70 tasarruf demek. ChatOps bu kapatma/açma işini konsola girmeden saniyeler içinde yaptırdığı için tasarrufu pratikte uygulanabilir kılar. Botun kendi maliyeti daha da düşürülebilir: t4g.nano (ARM) ya da Lambda + Discord Interactions Endpoint.
+**Tasarruf yorumu:** Bir t3.micro'yu mesai dışında (günde 14 saat + hafta sonu) kapalı tutmak çalışma süresini ayda ~730 saatten ~220 saate düşürür. Bu da hesaplama maliyetinde yaklaşık %70 tasarruf demek. ChatOps bu kapatma/açma işini konsola girmeden saniyeler içinde yaptırdığı için tasarrufu pratikte uygulanabilir kılar. Botun kendi maliyeti daha da düşürülebilir: t4g.nano (ARM) ya da Socket Mode yerine HTTP endpoint + Lambda.
 
 ## 10. Sınırlamalar ve geliştirme fikirleri
 - RBAC yapılandırması depoda dosya olarak duruyor. Değişiklik yeniden dağıtım gerektiriyor (geliştirme: DynamoDB ya da SSM'den okumak).
@@ -277,7 +281,7 @@ eu-central-1 (Frankfurt) on-demand fiyatlarıyla **yaklaşık** aylık maliyet (
 ```bash
 ./scripts/destroy.sh
 ```
-CloudFormation stack'i (3 EC2 makine, IAM rolü, güvenlik grubu, log grubu, bütçe) ve SSM parametresi silinir. Ardından EC2 konsolunda makine kalmadığını ve Billing'de yeni harcama oluşmadığını kontrol edin.
+CloudFormation stack'i (3 EC2 makine, IAM rolü, güvenlik grubu, log grubu, bütçe) ve SSM parametreleri silinir. Ardından EC2 konsolunda makine kalmadığını ve Billing'de yeni harcama oluşmadığını kontrol edin.
 
 ## 12. Yapay zekâ kullanım beyanı
 
@@ -285,5 +289,5 @@ CloudFormation stack'i (3 EC2 makine, IAM rolü, güvenlik grubu, log grubu, bü
 
 Bu projede **Claude (Anthropic, Claude Code)** kullanılmıştır:
 - Proje iskeleti, bot/servis/RBAC kodunun ilk taslağı, birim testleri, CloudFormation şablonu ve bu raporun taslağı yapay zekâ yardımıyla oluşturulmuştur.
-- Discord uygulamasının oluşturulması, AWS hesabında kurulum, canlı testler, ölçümler, ekran görüntüleri ve maliyet verileri öğrenci tarafından yapılmıştır.
+- Slack uygulamasının oluşturulması, AWS hesabında kurulum, canlı testler, ölçümler, ekran görüntüleri ve maliyet verileri öğrenci tarafından yapılmıştır.
 - Öğrenci kodun tamamını okuyup çalıştırmış, `<kendi yaptığınız değişiklikleri yazın>` kısımlarını kendisi değiştirmiştir.

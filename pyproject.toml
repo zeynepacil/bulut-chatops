@@ -1,7 +1,7 @@
 [project]
 name = "chatops-bot"
-version = "1.0.0"
-description = "Discord uzerinden AWS EC2 yoneten ChatOps botu"
+version = "1.1.0"
+description = "Slack uzerinden AWS EC2 yoneten ChatOps botu"
 requires-python = ">=3.9"
 
 [tool.pytest.ini_options]

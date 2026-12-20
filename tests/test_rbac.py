@@ -1,7 +1,7 @@
 import pytest
 
 from chatops.rbac import RBAC, Actor, Perm
-from tests.conftest import ADMIN, OPERATOR, RBAC_CONFIG, ROLE_OPERATOR, STRANGER, VIEWER
+from tests.conftest import ADMIN, OPERATOR, RBAC_CONFIG, STRANGER, VIEWER
 
 
 @pytest.fixture
@@ -32,19 +32,9 @@ def test_admin_wildcard_grants_everything(rbac):
     assert rbac.permissions_of(ADMIN) == set(Perm.ALL)
 
 
-def test_discord_role_mapping_grants_role(rbac):
-    assert rbac.roles_of(ROLE_OPERATOR) == {"operator"}
-    assert rbac.is_allowed(ROLE_OPERATOR, Perm.VM_STOP)
-
-
-def test_unmapped_discord_role_grants_nothing(rbac):
-    assert rbac.permissions_of(Actor("77", "x", discord_roles=("Admin", "Moderator"))) == set()
-
-
-def test_permissions_are_union_of_roles(rbac):
-    actor = Actor("3", "viewer-ama-operator-rolu", discord_roles=("Cloud-Operator",))
-    assert rbac.roles_of(actor) == {"viewer", "operator"}
-    assert rbac.is_allowed(actor, Perm.VM_START)
+def test_role_is_bound_to_user_id_not_name(rbac):
+    # Slack'te görünen ad değiştirilebilir; yetki yalnızca değişmeyen kullanıcı ID'sine bağlı
+    assert rbac.permissions_of(Actor("999", "admin-user")) == set()
 
 
 def test_user_id_may_be_int_in_config():

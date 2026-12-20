@@ -1,8 +1,8 @@
 """ChatOps iş mantığı.
 
-Discord'dan tamamen bağımsızdır: her metot bir `Actor` alır, önce yetki kontrolü
+Sohbet platformundan (Slack) tamamen bağımsızdır: her metot bir `Actor` alır, önce yetki kontrolü
 yapar, sonra bulut sağlayıcıyı çağırır ve sonucu denetim kaydına yazar.
-Bu ayrım sayesinde tüm kurallar Discord olmadan birim testleriyle doğrulanır.
+Bu ayrım sayesinde tüm kurallar Slack olmadan birim testleriyle doğrulanır.
 """
 from __future__ import annotations
 

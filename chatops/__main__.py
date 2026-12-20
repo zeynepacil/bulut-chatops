@@ -27,9 +27,9 @@ def main() -> None:
         audit=AuditLogger(settings.audit_file),
     )
 
-    from .discord_bot import ChatOpsBot
+    from .slack_bot import run
 
-    ChatOpsBot(service, settings).run(settings.discord_token, log_handler=None)
+    run(service, settings)
 
 
 if __name__ == "__main__":

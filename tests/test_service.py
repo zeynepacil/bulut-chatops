@@ -2,7 +2,7 @@
 
 Projenin beklenen çıktısı: "yetkisiz kullanıcının engellendiği test" -> test_unauthorized_*
 """
-from tests.conftest import ADMIN, OPERATOR, ROLE_OPERATOR, STRANGER, VIEWER, state_of
+from tests.conftest import ADMIN, OPERATOR, STRANGER, VIEWER, state_of
 
 
 # ---- Yetkisiz kullanıcı engelleme ---------------------------------------
@@ -49,11 +49,6 @@ def test_operator_can_stop_and_start(service, instances, ec2):
     start = service.start_vm(OPERATOR, "demo-web-1")
     assert start.ok
     assert service.wait_for_state(OPERATOR, "demo-web-1", "running", timeout=30).ok
-
-
-def test_discord_role_based_operator_can_stop(service, instances, ec2):
-    assert service.stop_vm(ROLE_OPERATOR, "demo-web-2").ok
-    assert state_of(ec2, instances["web2"]) in ("stopping", "stopped")
 
 
 def test_start_on_running_vm_is_noop(service, instances):

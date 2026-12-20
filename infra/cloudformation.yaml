@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  ChatOps botu - Discord'dan EC2 yonetimi. Bot sunucusu (EC2 + Docker), en az yetkili IAM rolu,
+  ChatOps botu - Slack'ten EC2 yonetimi. Bot sunucusu (EC2 + Docker), en az yetkili IAM rolu,
   CloudWatch log grubu, 2 adet ChatOps=true etiketli demo makine ve butce uyarisi.
   Tek komutla silinir: aws cloudformation delete-stack --stack-name chatops
 
@@ -8,17 +8,18 @@ Parameters:
   RepoUrl:
     Type: String
     Description: Botun kaynak kodunun bulundugu (herkese acik) GitHub deposu
-  DiscordGuildId:
-    Type: String
-    Description: Discord sunucu (guild) ID'si
   AuditChannelId:
     Type: String
     Default: ""
-    Description: Denetim kayitlarinin yazilacagi Discord kanal ID'si (bos birakilabilir)
-  DiscordTokenParam:
+    Description: Denetim kayitlarinin yazilacagi Slack kanal ID'si, or. C0123ABCD (bos birakilabilir)
+  SlackBotTokenParam:
     Type: String
-    Default: /chatops/discord-token
-    Description: Discord bot tokeninin tutuldugu SSM SecureString parametresi
+    Default: /chatops/slack-bot-token
+    Description: Slack bot tokeninin (xoxb-) tutuldugu SSM SecureString parametresi
+  SlackAppTokenParam:
+    Type: String
+    Default: /chatops/slack-app-token
+    Description: Slack uygulama tokeninin (xapp-, Socket Mode) tutuldugu SSM SecureString parametresi
   BudgetEmail:
     Type: String
     Description: Butce uyarilarinin gidecegi e-posta
@@ -67,10 +68,12 @@ Resources:
                 Condition:
                   StringEquals:
                     aws:ResourceTag/ChatOps: "true"
-              - Sid: ReadDiscordToken
+              - Sid: ReadSlackTokens
                 Effect: Allow
                 Action: ssm:GetParameter
-                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DiscordTokenParam}
+                Resource:
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SlackBotTokenParam}
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SlackAppTokenParam}
               - Sid: WriteLogs
                 Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
@@ -84,7 +87,7 @@ Resources:
   BotSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: ChatOps bot - gelen trafik yok, yalnizca disari (Discord/AWS API) baglanti
+      GroupDescription: ChatOps bot - gelen trafik yok, yalnizca disari (Slack/AWS API) baglanti
       SecurityGroupEgress:
         - IpProtocol: tcp
           FromPort: 443
@@ -121,8 +124,8 @@ Resources:
           docker build -t chatops-bot .
           docker run -d --name chatops-bot --restart unless-stopped --network host \
             -e AWS_REGION=${AWS::Region} \
-            -e DISCORD_TOKEN_SSM_PARAM=${DiscordTokenParam} \
-            -e DISCORD_GUILD_ID=${DiscordGuildId} \
+            -e SLACK_BOT_TOKEN_SSM_PARAM=${SlackBotTokenParam} \
+            -e SLACK_APP_TOKEN_SSM_PARAM=${SlackAppTokenParam} \
             -e AUDIT_CHANNEL_ID=${AuditChannelId} \
             --log-driver=awslogs \
             --log-opt awslogs-region=${AWS::Region} \

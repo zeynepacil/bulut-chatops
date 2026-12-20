@@ -6,12 +6,9 @@ roles:
   operator: [vm.list, vm.status, vm.start, vm.stop, vm.reboot]
   admin:    ["*"]          # tüm izinler (audit.read dahil)
 
-# Discord kullanıcı ID'si -> rol
-# (Discord'da Ayarlar > Gelişmiş > Geliştirici Modu açık; kullanıcıya sağ tık > "Kullanıcı ID'sini Kopyala")
+# Slack kullanıcı ID'si -> rol
+# (Slack'te profil fotoğrafınıza tıklayın > Profil > ⋮ > "Üye kimliğini kopyala"; ör. U012ABCDEF)
 users:
-  "000000000000000000": admin    # TODO: kendi Discord ID'nizle değiştirin
-
-# Discord sunucusundaki rol adı -> rol
-discord_roles:
-  Cloud-Operator: operator
-  Cloud-Viewer: viewer
+  "U00000000": admin       # TODO: kendi Slack üye kimliğinizle değiştirin
+  # "U11111111": operator
+  # "U22222222": viewer

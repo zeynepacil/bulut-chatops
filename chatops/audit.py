@@ -4,7 +4,7 @@ Her komut denemesi (izin verilen ya da reddedilen) JSON satırı olarak:
   * stdout'a yazılır  -> bulutta Docker awslogs sürücüsü ile CloudWatch Logs'a gider
   * isteğe bağlı olarak bir dosyaya eklenir
   * bellekte son N kayıt tutulur (/audit komutu için)
-  * kayıtlı dinleyicilere iletilir (ör. Discord denetim kanalı)
+  * kayıtlı dinleyicilere iletilir (ör. Slack #audit kanalı)
 """
 from __future__ import annotations
 
