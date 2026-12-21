@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Projede oluşturulan TÜM AWS kaynaklarını siler (teslimden sonra çalıştırın).
 set -euo pipefail
-REGION="${AWS_REGION:-eu-central-1}"
+REGION="${AWS_REGION:-eu-north-1}"
 STACK="${STACK_NAME:-chatops}"
 
 aws cloudformation delete-stack --region "$REGION" --stack-name "$STACK"

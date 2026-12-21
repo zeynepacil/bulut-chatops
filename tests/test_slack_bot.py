@@ -52,6 +52,6 @@ def test_only_requester_can_confirm_and_it_expires():
 
 
 def test_app_registers_all_commands(service):
-    settings = Settings("xoxb-test", "xapp-test", None, "eu-central-1", "ChatOps", "true", "config/rbac.yaml", None)
+    settings = Settings("xoxb-test", "xapp-test", None, "eu-north-1", "ChatOps", "true", "config/rbac.yaml", None)
     app = create_app(service, settings, token_verification_enabled=False)
     assert len(app._listeners) == 10  # 8 slash komutu + 2 buton

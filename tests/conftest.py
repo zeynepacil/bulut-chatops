@@ -9,7 +9,7 @@ from chatops.cloud.aws_ec2 import AwsEc2Provider
 from chatops.rbac import RBAC, Actor
 from chatops.service import ChatOpsService
 
-REGION = "eu-central-1"
+REGION = "eu-north-1"
 
 RBAC_CONFIG = {
     "roles": {

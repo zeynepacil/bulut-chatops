@@ -45,6 +45,9 @@ Projenin hedefleri (ödev tanımındaki beklenen çıktılarla eşleştirilmiş)
 ### Neden Slack?
 Ödev Slack ya da Discord'a izin veriyor. Discord'a Türkiye'den erişim Ekim 2024'ten beri engelli olduğu için Slack seçildi. Slack'in **Socket Mode** özelliğinde bağlantıyı bot dışarıya doğru açar. Bu sayede botun public URL'ye ya da açık gelen porta ihtiyacı olmaz. Sohbet katmanı iş mantığından ayrı tutulduğu için platform değişikliği yalnızca `slack_bot.py` dosyasını etkiledi.
 
+### Neden eu-north-1 (Stockholm)?
+AWS hesabı yeni "proje" yapısıyla açıldı ve proje eu-north-1 bölgesine bağlı. Kodda bölge sabit yazılı değil; `AWS_REGION` ortam değişkeniyle ve CloudFormation'daki `${AWS::Region}` ile belirleniyor. Bu yüzden bölge değişikliği tek bir ayarla yapıldı.
+
 ## 2. Mimari
 
 ```mermaid
@@ -55,7 +58,7 @@ flowchart LR
         D --> AC[#audit kanalı]
     end
 
-    subgraph AWS["AWS hesabı (eu-central-1)"]
+    subgraph AWS["AWS hesabı (eu-north-1)"]
         subgraph EC2Host["EC2: chatops-bot-host (etiketsiz)"]
             B[Docker konteyneri<br/>ChatOps bot<br/>slack-bolt + boto3]
         end
@@ -199,7 +202,7 @@ Yerelde çalıştırırken AWS kullanıcınıza [infra/local-dev-policy.json](in
 
 ### 6.4 Bulutta çalıştırma (asıl kurulum)
 ```bash
-export AWS_REGION=eu-central-1
+export AWS_REGION=eu-north-1
 REPO_URL=https://github.com/<kullanici>/<repo>.git \
 AUDIT_CHANNEL_ID=<audit-kanal-id> \
 BUDGET_EMAIL=<e-posta> \
@@ -255,7 +258,7 @@ Testler [moto](https://github.com/getmoto/moto) ile EC2'yi bellekte taklit eder.
 
 ## 9. Maliyet analizi
 
-eu-central-1 (Frankfurt) on-demand fiyatlarıyla **yaklaşık** aylık maliyet (fiyatları [AWS Pricing Calculator](https://calculator.aws/)'dan doğrulayın; ücretsiz katman/kredi varsa fiili tutar daha düşük olur):
+eu-north-1 (Stockholm) on-demand fiyatlarıyla **yaklaşık** aylık maliyet (fiyatları [AWS Pricing Calculator](https://calculator.aws/)'dan doğrulayın; ücretsiz katman/kredi varsa fiili tutar daha düşük olur):
 
 | Kalem | Hesap | Aylık (USD) |
 |---|---|---|

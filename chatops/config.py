@@ -36,7 +36,7 @@ def load_secret(name: str, region: str) -> str:
 
 
 def load_settings() -> Settings:
-    region = os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "eu-central-1"
+    region = os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "eu-north-1"
     return Settings(
         slack_bot_token=load_secret("SLACK_BOT_TOKEN", region),
         slack_app_token=load_secret("SLACK_APP_TOKEN", region),

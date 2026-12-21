@@ -2,7 +2,7 @@
 # Kullanım: REPO_URL=https://github.com/<kullanici>/<repo>.git BUDGET_EMAIL=... [AUDIT_CHANNEL_ID=C0...] ./scripts/deploy.sh
 set -euo pipefail
 
-REGION="${AWS_REGION:-eu-central-1}"
+REGION="${AWS_REGION:-eu-north-1}"
 STACK="${STACK_NAME:-chatops}"
 BOT_PARAM="/chatops/slack-bot-token"
 APP_PARAM="/chatops/slack-app-token"
