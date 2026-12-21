@@ -24,7 +24,6 @@ Parameters:
     Type: String
     Default: /chatops/slack-app-token
     Description: Slack uygulama tokeninin (xapp-, Socket Mode) tutuldugu SSM SecureString parametresi
-    Default: 5
   InstanceType:
     Type: String
     Default: t3.micro
