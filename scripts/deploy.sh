@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kullanım: REPO_URL=https://github.com/<kullanici>/<repo>.git BUDGET_EMAIL=... [AUDIT_CHANNEL_ID=C0...] ./scripts/deploy.sh
+# Kullanım: REPO_URL=https://github.com/<kullanici>/<repo>.git [AUDIT_CHANNEL_ID=C0...] ./scripts/deploy.sh
 set -euo pipefail
 
 REGION="${AWS_REGION:-eu-north-1}"
@@ -7,7 +7,6 @@ STACK="${STACK_NAME:-chatops}"
 BOT_PARAM="/chatops/slack-bot-token"
 APP_PARAM="/chatops/slack-app-token"
 : "${REPO_URL:?REPO_URL gerekli}"
-: "${BUDGET_EMAIL:?BUDGET_EMAIL gerekli}"
 
 # Tokenler komut satırına/geçmişe düşmesin diye gizli okunur ve SSM'de şifreli saklanır
 read -r -s -p "Slack Bot Token (xoxb-...): " BOT_TOKEN; echo
@@ -24,8 +23,7 @@ aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
     RepoUrl="$REPO_URL" \
     AuditChannelId="${AUDIT_CHANNEL_ID:-}" \
     SlackBotTokenParam="$BOT_PARAM" \
-    SlackAppTokenParam="$APP_PARAM" \
-    BudgetEmail="$BUDGET_EMAIL"
+    SlackAppTokenParam="$APP_PARAM"
 
 aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \
   --query "Stacks[0].Outputs" --output table

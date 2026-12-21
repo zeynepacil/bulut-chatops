@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   ChatOps botu - Slack'ten EC2 yonetimi. Bot sunucusu (EC2 + Docker), en az yetkili IAM rolu,
-  CloudWatch log grubu, 2 adet ChatOps=true etiketli demo makine ve butce uyarisi.
+  CloudWatch log grubu ve 2 adet ChatOps=true etiketli demo makine.
+  Butce uyarisi AWS Budgets konsolundan elle kurulur (CloudFormation bu bolgede Budgets kaynagini desteklemiyor).
   Tek komutla silinir: aws cloudformation delete-stack --stack-name chatops
 
 Parameters:
@@ -20,11 +21,6 @@ Parameters:
     Type: String
     Default: /chatops/slack-app-token
     Description: Slack uygulama tokeninin (xapp-, Socket Mode) tutuldugu SSM SecureString parametresi
-  BudgetEmail:
-    Type: String
-    Description: Butce uyarilarinin gidecegi e-posta
-  MonthlyBudgetUsd:
-    Type: Number
     Default: 5
   InstanceType:
     Type: String
@@ -153,19 +149,6 @@ Resources:
         - { Key: ChatOps, Value: "true" }
         - { Key: Project, Value: chatops }
 
-  MonthlyBudget:
-    Type: AWS::Budgets::Budget
-    Properties:
-      Budget:
-        BudgetName: chatops-monthly
-        BudgetType: COST
-        TimeUnit: MONTHLY
-        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
-      NotificationsWithSubscribers:
-        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
-          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
-        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100 }
-          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
 
 Outputs:
   BotInstanceId:

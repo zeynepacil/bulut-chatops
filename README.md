@@ -144,7 +144,7 @@ sequenceDiagram
 | **CloudWatch Logs** | Uygulama ve denetim logları | Docker `awslogs` sürücüsüyle ek ajan gerekmeden. 14 gün saklama. |
 | **CloudWatch Metrics** | `/vm-status` içinde CPU kullanımı | EC2 temel izleme ücretsiz. |
 | **CloudFormation** | Tüm altyapıyı koddan kurma/silme | Tek komutla kurulum ve silme, ek araç gerekmiyor. |
-| **AWS Budgets** | Bütçe uyarısı | Ödev şartı; ilk 2 bütçe ücretsiz. |
+| **AWS Budgets** | Bütçe uyarısı (aylık 10 USD, e-posta) | Ödev şartı; ilk 2 bütçe ücretsiz. Konsoldan elle kuruldu, çünkü CloudFormation eu-north-1'de Budgets kaynağını desteklemiyor. |
 | **Slack API (Bolt, Socket Mode)** | Sohbet arayüzü | WebSocket bağlantısı **dışarı doğru** açılıyor; public URL ya da açık port gerekmiyor. Ücretsiz Slack planında çalışıyor. |
 
 ## 4. Güvenlik tasarımı
@@ -179,7 +179,7 @@ Katmanlı savunma: bir katman hata yapsa bile bir sonraki katman korur.
 ## 6. Kurulum
 
 ### 6.1 Ön koşullar
-- AWS hesabı, [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) (`brew install awscli`) ve `aws configure`
+- AWS hesabı, [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) (`brew install awscli`) ve `aws login --region eu-north-1` (anahtarsız, süreli oturum) ya da `aws configure`
 - Python 3.9+ (yerel geliştirme), Docker (isteğe bağlı)
 - Bir Slack çalışma alanı (ücretsiz plan yeterli, <https://slack.com/get-started>)
 
@@ -205,7 +205,6 @@ Yerelde çalıştırırken AWS kullanıcınıza [infra/local-dev-policy.json](in
 export AWS_REGION=eu-north-1
 REPO_URL=https://github.com/<kullanici>/<repo>.git \
 AUDIT_CHANNEL_ID=<audit-kanal-id> \
-BUDGET_EMAIL=<e-posta> \
 ./scripts/deploy.sh
 ```
 Betik iki tokeni gizli olarak sorar, SSM'ye yazar ve CloudFormation stack'ini kurar. Bot sunucusu açılışta depoyu klonlar, imajı oluşturur ve konteyneri başlatır. Bot 2-3 dakika içinde çevrim içi olur.
@@ -284,7 +283,7 @@ eu-north-1 (Stockholm) on-demand fiyatlarıyla **yaklaşık** aylık maliyet (fi
 ```bash
 ./scripts/destroy.sh
 ```
-CloudFormation stack'i (3 EC2 makine, IAM rolü, güvenlik grubu, log grubu, bütçe) ve SSM parametreleri silinir. Ardından EC2 konsolunda makine kalmadığını ve Billing'de yeni harcama oluşmadığını kontrol edin.
+CloudFormation stack'i (3 EC2 makine, IAM rolü, güvenlik grubu, log grubu) ve SSM parametreleri silinir. Bütçe uyarısı ücretsizdir; istenirse Budgets konsolundan silinebilir. Ardından EC2 konsolunda makine kalmadığını ve Billing'de yeni harcama oluşmadığını kontrol edin.
 
 ## 12. Yapay zekâ kullanım beyanı
 
