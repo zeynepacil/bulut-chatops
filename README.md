@@ -280,6 +280,12 @@ eu-north-1 (Stockholm) on-demand fiyatlarıyla **yaklaşık** aylık maliyet (fi
 - Geliştirme fikirleri: zamanlanmış otomatik kapatma (`/vm-schedule`), CPU'ya göre boşta kalan makine uyarısı, iki kişi onayı (four-eyes) gerektiren kritik işlemler.
 
 ## 11. Kaynakların silinmesi
+Çalışılmayan saatlerde makineleri silmeden durdurmak için:
+```bash
+./scripts/pause.sh    # 3 makineyi durdurur (işlem ücreti durur, yalnızca disk ücreti kalır)
+./scripts/resume.sh   # bot sunucusunu açar; demo makineler Slack'ten /vm-start ile açılır
+```
+Proje tamamen bittiğinde ise:
 ```bash
 ./scripts/destroy.sh
 ```
