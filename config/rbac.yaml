@@ -9,6 +9,7 @@ roles:
 # Slack kullanıcı ID'si -> rol
 # (Slack'te profil fotoğrafınıza tıklayın > Profil > ⋮ > "Üye kimliğini kopyala"; ör. U012ABCDEF)
 users:
-  "U00000000": admin       # TODO: kendi Slack üye kimliğinizle değiştirin
+  "U0CUB8PH0M9": admin     # Zeynep Açıl (ana hesap)
   # "U11111111": operator
   # "U22222222": viewer
+  # İkinci (test) hesap bilerek listede YOK -> yetkisiz kullanıcı demosu
