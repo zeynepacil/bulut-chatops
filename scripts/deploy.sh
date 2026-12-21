@@ -16,10 +16,14 @@ aws ssm put-parameter --region "$REGION" --name "$APP_PARAM" --type SecureString
 unset BOT_TOKEN APP_TOKEN
 echo "Tokenler SSM Parameter Store'a yazıldı."
 
+VPC_ID="${VPC_ID:-$(aws ec2 describe-vpcs --region "$REGION" --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)}"
+echo "VPC: $VPC_ID"
+
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
   --template-file infra/cloudformation.yaml \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
+    VpcId="$VPC_ID" \
     RepoUrl="$REPO_URL" \
     AuditChannelId="${AUDIT_CHANNEL_ID:-}" \
     SlackBotTokenParam="$BOT_PARAM" \

@@ -6,6 +6,9 @@ Description: >
   Tek komutla silinir: aws cloudformation delete-stack --stack-name chatops
 
 Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: Bot sunucusunun calisacagi VPC (deploy.sh varsayilan VPC'yi otomatik bulur)
   RepoUrl:
     Type: String
     Description: Botun kaynak kodunun bulundugu (herkese acik) GitHub deposu
@@ -84,6 +87,7 @@ Resources:
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: ChatOps bot - gelen trafik yok, yalnizca disari (Slack/AWS API) baglanti
+      VpcId: !Ref VpcId
       SecurityGroupEgress:
         - IpProtocol: tcp
           FromPort: 443
