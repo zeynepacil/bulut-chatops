@@ -230,30 +230,41 @@ Testler [moto](https://github.com/getmoto/moto) ile EC2'yi bellekte taklit eder.
 
 Ödevin istediği **"yetkisiz kullanıcının engellendiği test"** şudur: `test_unauthorized_user_cannot_stop_vm`. Bu test, yetkisi olmayan kullanıcının `stop` komutunun reddedildiğini, makinenin **hâlâ running** kaldığını ve denemenin `denied` olarak kaydedildiğini doğrular.
 
-<!-- TODO: pytest çıktısının ekran görüntüsünü ekleyin -->
-![pytest sonucu](docs/screenshots/pytest.png)
+Yerel çalıştırma sonucu (aynı testler her push'ta GitHub Actions'ta da çalışır):
+```
+$ python -m pytest -q
+39 passed in 33.59s
+```
 
 ## 8. Sonuçlar ve ölçümler
 
-> TODO: Aşağıdaki tabloyu kendi canlı denemelerinizle doldurun. Bot, başlatma ve durdurma sürelerini mesajda kendisi gösterir ("✅ artık running (xx.x sn)"). Her işlemi en az 5 kez tekrarlayıp ortalama alın.
+Ölçümler 24.12.2026'da, AWS'ye kurulu bot üzerinden canlı denemelerle alındı. Süreler CloudWatch Logs'taki denetim kayıtlarının zaman damgalarından hesaplandı: komut kaydı (`vm.start` / `vm.stop`) ile bekleme kaydı (`vm.wait.running` / `vm.wait.stopped`) arasındaki fark.
 
 | İşlem | Deneme sayısı | Ortalama süre | Min / Maks |
 |---|---|---|---|
-| `/vm-list` yanıt süresi | | | |
-| `/vm-start` → running | | | |
-| `/vm-stop` → stopped | | | |
-| Yetkisiz komutun reddi | | | |
+| `/vm-start` → running | 7 | 5,6 sn | 5,6 / 5,7 sn |
+| `/vm-stop` (onaydan sonra) → stopped | 4 | 19,6 sn | 15,8 / 26,0 sn |
+| Yetkisiz komutun reddi (`denied`) | 3 | anında; makine durumu değişmedi | – |
+| Etiketsiz makineyi durdurma (`not_managed`) | 2 | anında; AWS'ye istek gitmedi | – |
+
+**Yorum:**
+- Başlatma süreleri neredeyse sabit, çünkü bot durumu 5 saniyede bir sorguluyor (boto3 waiter, `Delay=5`). Yani ölçüm çözünürlüğü 5 sn. Gerçek geçiş daha kısa olabilir. Ayrıca *running*, EC2'nin makineyi çalışır saydığı an. İşletim sisteminin tam açılması birkaç saniye daha sürer.
+- Durdurma, başlatmadan belirgin şekilde uzun (ortalama ~20 sn), çünkü EC2 işletim sistemini düzgünce kapatıp diskten ayırıyor.
+- `/vm-list` ve `/vm-status` yanıtları gözle anında geldi. Bu süreler ayrıca ölçülmedi.
+- Yetkisiz 3 denemenin üçü de `denied` olarak kaydedildi ve makinelerin durumu değişmedi.
 
 ### Demo senaryoları ve ekran görüntüleri
-| Senaryo | Beklenen | Ekran görüntüsü |
+| Senaryo | Sonuç | Ekran görüntüsü |
 |---|---|---|
-| Admin `/vm-list` | 2 makine listelenir | `docs/screenshots/vm-list.png` |
-| Operatör `/vm-stop demo-web-1` + onay | stopped, süre gösterilir | `docs/screenshots/vm-stop.png` |
-| AWS Konsolu | demo-web-1 *Stopped* | `docs/screenshots/console-stopped.png` |
-| Rolü olmayan kullanıcı `/vm-start` | ⛔ Yetkiniz yok | `docs/screenshots/denied.png` |
-| Admin `/vm-stop chatops-bot-host` | 🚫 yönetilmiyor | `docs/screenshots/not-managed.png` |
-| `/chatops-audit` ve `#audit` kanalı | tüm denemeler listelenir | `docs/screenshots/audit.png` |
-| CloudWatch Logs | JSON denetim satırları | `docs/screenshots/cloudwatch-logs.png` |
+| Admin `/chatops-whoami`, `/vm-list`, `/vm-status`, `/vm-stop` + onay | roller ve 2 makine listelendi, demo-web-1 20,6 sn'de stopped | [whoami-list-status-stop.png](docs/screenshots/whoami-list-status-stop.png) |
+| AWS EC2 konsolu | demo-web-1 *Durduruldu*, diğerleri *Çalışıyor* | [ec2-console.png](docs/screenshots/ec2-console.png) |
+| Admin `/vm-start demo-web-1`, `/vm-stop chatops-bot-host` | 5,3 sn'de running; bot sunucusu 🚫 yönetilmiyor | [start-not-managed.png](docs/screenshots/start-not-managed.png) |
+| Rolü olmayan ikinci hesap `/vm-start demo-web-1` | ⛔ Yetkiniz yok (`vm.start` izni gerekli) | [denied.png](docs/screenshots/denied.png) |
+| `/chatops-audit` | tüm denemeler, `denied` dahil, listelendi | [audit-command.png](docs/screenshots/audit-command.png) |
+| `#audit` kanalı | bot her olayı kanala otomatik yazdı | [audit-channel.png](docs/screenshots/audit-channel.png) |
+| Durdurulurken başlatma (hata durumu) | bkz. Bölüm 10 | [stop-start-race.png](docs/screenshots/stop-start-race.png) |
+
+![Yetkisiz kullanıcı engellendi](docs/screenshots/denied.png)
 
 ## 9. Maliyet analizi
 
@@ -269,13 +280,19 @@ eu-north-1 (Stockholm) on-demand fiyatlarıyla **yaklaşık** aylık maliyet (fi
 | SSM Parameter Store (standart), Budgets, IAM | ücretsiz | 0 |
 | **Toplam** | | **~15** |
 
-**Fiili harcama:** <!-- TODO: Billing → Bills ya da Cost Explorer ekran görüntüsü ve gerçek tutar --> `docs/screenshots/billing.png`
+**Fiili harcama:** Cost Explorer'a göre 1–24 Aralık 2026 arası kullanım **0,19 USD**. Bu tutarın tamamı AWS'nin yeni hesaplara verdiği ücretsiz kredilerden düşüldü, yani **net ödeme 0 USD**. Tutarın tahminden çok düşük olmasının nedenleri:
+- Kaynaklar 21 Aralık'ta kuruldu, yani ay boyunca değil yalnızca birkaç gün çalıştı.
+- Çalışılmayan saatlerde `scripts/pause.sh` ile üç makine de durduruldu.
+- Hesap ücretsiz plandaydı ve t3.micro saatleri ücretsiz katman kapsamına girdi.
+
+Cost Explorer verileri yaklaşık 24 saat gecikmeli güncellenir, bu yüzden son günün harcaması tutara henüz yansımamış olabilir. Ayrıca aylık 5 USD'lik bir **AWS Budgets** uyarısı kuruldu.
 
 **Tasarruf yorumu:** Bir t3.micro'yu mesai dışında (günde 14 saat + hafta sonu) kapalı tutmak çalışma süresini ayda ~730 saatten ~220 saate düşürür. Bu da hesaplama maliyetinde yaklaşık %70 tasarruf demek. ChatOps bu kapatma/açma işini konsola girmeden saniyeler içinde yaptırdığı için tasarrufu pratikte uygulanabilir kılar. Botun kendi maliyeti daha da düşürülebilir: t4g.nano (ARM) ya da Socket Mode yerine HTTP endpoint + Lambda.
 
 ## 10. Sınırlamalar ve geliştirme fikirleri
 - RBAC yapılandırması depoda dosya olarak duruyor. Değişiklik yeniden dağıtım gerektiriyor (geliştirme: DynamoDB ya da SSM'den okumak).
 - Denetim kaydının "son N kayıt" kısmı bellekte tutuluyor ve bot yeniden başlarsa sıfırlanıyor. Kalıcı kopya CloudWatch Logs'ta.
+- **Durdurulurken başlatma:** Bir makine *stopping* durumundayken `/vm-start` gönderilirse AWS isteği reddeder (`IncorrectInstanceState`). Bot bu hatayı kullanıcıya doğru iletiyor. Ancak canlı testte şu da görüldü: durdurma onaylandıktan hemen sonra başlatma gelirse, durdurma için bekleyen iş parçacığı makinenin *pending* durumuna geçtiğini görüp "300 sn içinde stopped durumuna geçmedi" diye yanıltıcı bir mesaj yazdı (bkz. [stop-start-race.png](docs/screenshots/stop-start-race.png)). Makine durumu bozulmadı, yalnızca mesaj yanlıştı. Çözüm: başlatmadan önce durumu kontrol edip *stopping* ise "önce durmasını bekleyin" demek ve bekleme hatasında gerçek durumu yazmak.
 - Tek sağlayıcı (AWS). `CloudProvider` arayüzü Azure (`azure-mgmt-compute`) eklemeye hazır.
 - Geliştirme fikirleri: zamanlanmış otomatik kapatma (`/vm-schedule`), CPU'ya göre boşta kalan makine uyarısı, iki kişi onayı (four-eyes) gerektiren kritik işlemler.
 
@@ -293,9 +310,7 @@ CloudFormation stack'i (3 EC2 makine, IAM rolü, güvenlik grubu, log grubu) ve 
 
 ## 12. Yapay zekâ kullanım beyanı
 
-> TODO: Kendi kullanımınıza göre düzenleyin. Dürüst ve somut olun.
-
-Bu projede **Claude (Anthropic, Claude Code)** kullanılmıştır:
-- Proje iskeleti, bot/servis/RBAC kodunun ilk taslağı, birim testleri, CloudFormation şablonu ve bu raporun taslağı yapay zekâ yardımıyla oluşturulmuştur.
-- Slack uygulamasının oluşturulması, AWS hesabında kurulum, canlı testler, ölçümler, ekran görüntüleri ve maliyet verileri öğrenci tarafından yapılmıştır.
-- Öğrenci kodun tamamını okuyup çalıştırmış, `<kendi yaptığınız değişiklikleri yazın>` kısımlarını kendisi değiştirmiştir.
+Bu projede **Claude (Anthropic) / Claude Code** yoğun olarak kullanılmıştır:
+- **Yapay zekânın yaptıkları:** proje tasarımı ve teknoloji seçimi önerileri; bot, servis, RBAC, denetim kaydı ve AWS kodunun yazılması; birim testleri; CloudFormation şablonu ve kurulum betikleri; GitHub Actions yapılandırması; bu raporun yazılması. Ayrıca canlı kurulumda çıkan hataların (bölge kısıtı, desteklenmeyen Budgets kaynağı, VPC parametresi, hatalı varsayılan değer) teşhisi ve düzeltilmesi. Commit'ler de öğrencinin isteğiyle Claude Code tarafından, iş yapıldığı gerçek zamanlarda atıldı.
+- **Öğrencinin yaptıkları:** proje gereksinimlerinin belirlenmesi; Slack çalışma alanının ve uygulamasının oluşturulması; AWS hesabının açılması, bütçe uyarısının kurulması ve dağıtım komutlarının çalıştırılması; iki hesapla canlı testler; ekran görüntüleri; demo videosunun çekilmesi ve seslendirilmesi. Kod, yapay zekânın hazırladığı açıklamalar üzerinden öğrenci tarafından incelenip öğrenildi.
+- Ölçüm sonuçları ve maliyet rakamları gerçek AWS ve Slack verilerinden alınmıştır, yapay zekâ tarafından uydurulmamıştır.
