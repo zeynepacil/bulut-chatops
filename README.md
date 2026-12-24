@@ -2,7 +2,8 @@
 
 > Bulut Bilişim dersi — **Proje 20: ChatOps aracı** (Kategori: DevOps ve otomasyon)
 > Öğrenci: **Zeynep AÇIL** — 231118068
-> Demo videosu: ` `
+> Demo videosu: https://youtu.be/P-oQ_U20xL4
+> GitHub: https://github.com/zeynepacil/bulut-chatops
 
 Slack'teki slash komutlarıyla AWS EC2 sanal makineleri **listelenir, başlatılır, durdurulur, yeniden başlatılır ve durumları sorgulanır**. Her komut **rol tabanlı yetkilendirmeden** (RBAC) geçer. Yetkisiz kullanıcılar engellenir ve her deneme denetim kaydına (audit log) yazılır. Botun kendisi de bulutta çalışır: bir EC2 sunucusunda Docker konteyneri olarak. Bütün altyapı tek bir CloudFormation şablonuyla kurulur ve tek komutla silinir.
 
