@@ -286,7 +286,7 @@ eu-north-1 (Stockholm) on-demand fiyatlarıyla **yaklaşık** aylık maliyet (fi
 - Çalışılmayan saatlerde `scripts/pause.sh` ile üç makine de durduruldu.
 - Hesap ücretsiz plandaydı ve t3.micro saatleri ücretsiz katman kapsamına girdi.
 
-Cost Explorer verileri yaklaşık 24 saat gecikmeli güncellenir, bu yüzden son günün harcaması tutara henüz yansımamış olabilir. Ayrıca aylık 5 USD'lik bir **AWS Budgets** uyarısı kuruldu.
+Cost Explorer verileri yaklaşık 24 saat gecikmeli güncellenir, bu yüzden son günün harcaması tutara henüz yansımamış olabilir. Ayrıca aylık 10 USD'lik bir **AWS Budgets** uyarısı kuruldu (My Monthly Cost Budget).
 
 **Tasarruf yorumu:** Bir t3.micro'yu mesai dışında (günde 14 saat + hafta sonu) kapalı tutmak çalışma süresini ayda ~730 saatten ~220 saate düşürür. Bu da hesaplama maliyetinde yaklaşık %70 tasarruf demek. ChatOps bu kapatma/açma işini konsola girmeden saniyeler içinde yaptırdığı için tasarrufu pratikte uygulanabilir kılar. Botun kendi maliyeti daha da düşürülebilir: t4g.nano (ARM) ya da Socket Mode yerine HTTP endpoint + Lambda.
 
